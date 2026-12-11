@@ -183,7 +183,7 @@ function mostrarPerfiles(equipo1, equipo2) {
             : null;
 
         const iniciales = equipo.nombre
-            .split(/\\s+/)
+            .split(/\s+/)
             .filter(Boolean)
             .slice(0, 2)
             .map((palabra) => palabra.charAt(0))
