@@ -11,7 +11,7 @@
 
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Wix+Madefor+Display:wght@600;700;800&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="/src/style.css">
+    <!-- Los estilos se importan desde src/main.js -->
 
     <script>
         tailwind.config = {
@@ -35,7 +35,7 @@
         };
     </script>
 
-    <script src="/src/main.js" defer></script>
+
 </head>
 
 <body class="bg-darkbg text-white font-body min-h-screen">
@@ -253,7 +253,7 @@
 
                     <div class="stat-card">
                         <span class="text-slate-400 text-sm">Goles totales</span>
-                        <strong id="goals1">—</strong>
+                        <strong id="goalsTotal">—</strong>
                     </div>
 
                 </div>
@@ -327,5 +327,6 @@
 
     </div>
 
+    <script type="module" src="/src/main.js"></script>
 </body>
 </html>
