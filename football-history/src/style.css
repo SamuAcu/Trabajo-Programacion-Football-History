@@ -54,6 +54,12 @@ button:active {
     transform: scale(0.98);
 }
 
+button:disabled,
+select:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 button:focus-visible,
 a:focus-visible,
 select:focus-visible {
