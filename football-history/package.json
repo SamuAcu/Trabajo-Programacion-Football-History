@@ -1,6 +1,6 @@
 {
   "name": "football-history",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,10 +8,12 @@
     "build": "vite build",
     "preview": "vite preview"
   },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
   "devDependencies": {
-    "@vitejs/devtools": "^0.8.3",
-    "@vitejs/devtools-rolldown": "^0.8.3",
-    "@vitejs/devtools-vite": "^0.8.3",
+    "@vitejs/plugin-react": "^6.3.1",
     "vite": "^8.4.0"
   }
 }
