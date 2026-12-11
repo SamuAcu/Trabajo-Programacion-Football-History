@@ -1,329 +1,375 @@
 import './style.css';
+
+import equipos from './data/equipos.json';
+import enfrentamientos from './data/enfrentamientos.json';
+import titulos from './data/titulos.json';
+
 const DATA = {
-    equipos: [],
-    enfrentamientos: [],
-    titulos: []
+    equipos,
+    enfrentamientos,
+    titulos
 };
 
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 
-const formato = valor =>
-    valor === null || valor === undefined
-        ? "—"
-        : Number(valor).toLocaleString("es-CO");
+const CAMPOS_ESTADISTICOS = [
+    'partidos',
+    'victoriasEquipo1',
+    'empates',
+    'victoriasEquipo2',
+    'golesEquipo1',
+    'golesEquipo2'
+];
 
-
-// CARGAR JSON
-
-async function cargarDatos() {
-    try {
-        const archivos = await Promise.all([
-            fetch("data/equipos.json").then(r => {
-                if (!r.ok) throw new Error("Error equipos.json");
-                return r.json();
-            }),
-            fetch("data/enfrentamientos.json").then(r => {
-                if (!r.ok) throw new Error("Error enfrentamientos.json");
-                return r.json();
-            }),
-            fetch("data/titulos.json").then(r => {
-                if (!r.ok) throw new Error("Error titulos.json");
-                return r.json();
-            })
-        ]);
-
-        DATA.equipos = archivos[0];
-        DATA.enfrentamientos = archivos[1];
-        DATA.titulos = archivos[2];
-
-        iniciar();
-
-    } catch (error) {
-        console.error(error);
-        $("dataNote").textContent =
-            "Error al cargar los archivos JSON. Comprueba las rutas y abre el proyecto con Live Server.";
-    }
+function formatoNumero(valor) {
+    return typeof valor === 'number' && Number.isFinite(valor)
+        ? valor.toLocaleString('es-CO')
+        : '—';
 }
 
+function textoSeguro(valor, respaldo = 'Pendiente de verificar') {
+    const texto = valor === null || valor === undefined || valor === ''
+        ? respaldo
+        : String(valor);
 
-// EQUIPOS POR CATEGORÍA
+    return texto.replace(/[&<>"']/g, (caracter) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[caracter]);
+}
+
+function mostrarNota(mensaje) {
+    const nota = $('dataNote');
+    if (nota) nota.textContent = mensaje;
+}
+
+function limpiarEstadisticas() {
+    ['partidos', 'wins1', 'draws', 'wins2', 'goals1', 'goals2', 'goalsTotal']
+        .forEach((id) => {
+            const elemento = $(id);
+            if (elemento) elemento.textContent = '—';
+        });
+
+    const estado = $('statusPill');
+    estado.textContent = 'DATOS POR COMPLETAR';
+    estado.className = 'text-xs px-3 py-2 rounded-full border border-yellow-600 text-yellow-400';
+}
 
 function equiposCategoria() {
-    return DATA.equipos.filter(
-        e => e.categoria === $("categoria").value
-    );
+    const categoria = $('categoria').value;
+    return DATA.equipos.filter((equipo) => equipo.categoria === categoria);
 }
-
-
-// SELECTORES
-
-function llenarSelectores(idPreferido1, idPreferido2) {
-    const equipos = equiposCategoria();
-
-    const opciones = equipos.map(e => `
-        <option value="${e.id}">${e.nombre}</option>
-    `).join("");
-
-    $("equipo1").innerHTML = opciones;
-    $("equipo2").innerHTML = opciones;
-
-    if (equipos.length > 1) {
-        $("equipo1").value =
-            equipos.some(e => e.id === idPreferido1)
-                ? idPreferido1
-                : equipos[0].id;
-
-        $("equipo2").value =
-            equipos.some(e => e.id === idPreferido2) &&
-            idPreferido2 !== $("equipo1").value
-                ? idPreferido2
-                : equipos.find(e => e.id !== $("equipo1").value).id;
-    }
-
-    actualizarBotonesCategoria();
-}
-
-
-// CATEGORÍA VISUAL
 
 function actualizarBotonesCategoria() {
-    const colombiano = $("categoria").value === "colombiano";
+    const colombiano = $('categoria').value === 'colombiano';
 
-    $("btn-scope-colombia").className = colombiano
-        ? "px-5 py-3 rounded-lg bg-green-600 text-white font-semibold"
-        : "px-5 py-3 rounded-lg bg-slate-800 border border-slate-700 font-semibold";
+    $('btn-scope-colombia').className = colombiano
+        ? 'px-5 py-3 rounded-lg bg-green-600 text-white font-semibold'
+        : 'px-5 py-3 rounded-lg bg-slate-800 border border-slate-700 font-semibold';
 
-    $("btn-scope-intl").className = !colombiano
-        ? "px-5 py-3 rounded-lg bg-green-600 text-white font-semibold"
-        : "px-5 py-3 rounded-lg bg-slate-800 border border-slate-700 font-semibold";
+    $('btn-scope-intl').className = !colombiano
+        ? 'px-5 py-3 rounded-lg bg-green-600 text-white font-semibold'
+        : 'px-5 py-3 rounded-lg bg-slate-800 border border-slate-700 font-semibold';
 }
 
+function llenarSelectores(idPreferido1 = null, idPreferido2 = null) {
+    const equipos = equiposCategoria();
+    const selector1 = $('equipo1');
+    const selector2 = $('equipo2');
 
-// BUSCAR EQUIPO
+    selector1.replaceChildren();
+    selector2.replaceChildren();
+
+    equipos.forEach((equipo) => {
+        selector1.add(new Option(equipo.nombre, equipo.id));
+        selector2.add(new Option(equipo.nombre, equipo.id));
+    });
+
+    if (equipos.length >= 2) {
+        const primerId = equipos.some((equipo) => equipo.id === idPreferido1)
+            ? idPreferido1
+            : equipos[0].id;
+
+        const segundoId = equipos.some((equipo) => equipo.id === idPreferido2)
+            && idPreferido2 !== primerId
+            ? idPreferido2
+            : equipos.find((equipo) => equipo.id !== primerId).id;
+
+        selector1.value = primerId;
+        selector2.value = segundoId;
+    }
+
+    const hayDosEquipos = equipos.length >= 2;
+    selector1.disabled = !hayDosEquipos;
+    selector2.disabled = !hayDosEquipos;
+    $('compararBtn').disabled = !hayDosEquipos;
+
+    actualizarBotonesCategoria();
+
+    if (!hayDosEquipos) {
+        $('matchupTitle').textContent = 'No hay suficientes equipos';
+        mostrarNota('Esta categoría necesita al menos dos equipos para realizar una comparación.');
+        limpiarEstadisticas();
+    }
+
+    return hayDosEquipos;
+}
 
 function buscarEquipo(id) {
-    return DATA.equipos.find(e => e.id === id);
+    return DATA.equipos.find((equipo) => equipo.id === id) ?? null;
 }
 
-
-// BUSCAR ENFRENTAMIENTO
-
-function buscarPartido(id1, id2) {
-    const directo = DATA.enfrentamientos.find(p =>
-        p.equipo1 === id1 && p.equipo2 === id2
+function buscarEnfrentamiento(id1, id2) {
+    const directo = DATA.enfrentamientos.find((partido) =>
+        partido.equipo1 === id1 && partido.equipo2 === id2
     );
 
     if (directo) return { partido: directo, invertido: false };
 
-    const inverso = DATA.enfrentamientos.find(p =>
-        p.equipo1 === id2 && p.equipo2 === id1
+    const inverso = DATA.enfrentamientos.find((partido) =>
+        partido.equipo1 === id2 && partido.equipo2 === id1
     );
 
-    return inverso
-        ? { partido: inverso, invertido: true }
-        : null;
+    return inverso ? { partido: inverso, invertido: true } : null;
 }
 
+function normalizarOrden(resultado) {
+    if (!resultado) return null;
+    if (!resultado.invertido) return resultado.partido;
 
-// COMPARAR
+    const partido = resultado.partido;
 
-function comparar() {
-    const id1 = $("equipo1").value;
-    const id2 = $("equipo2").value;
+    return {
+        ...partido,
+        victoriasEquipo1: partido.victoriasEquipo2,
+        victoriasEquipo2: partido.victoriasEquipo1,
+        golesEquipo1: partido.golesEquipo2,
+        golesEquipo2: partido.golesEquipo1
+    };
+}
 
-    if (!id1 || !id2 || id1 === id2) {
-        $("dataNote").textContent =
-            "Selecciona dos equipos diferentes para comparar.";
-        return;
-    }
+function datosCoherentes(partido) {
+    if (!partido || partido.verificado !== true) return false;
 
-    const e1 = buscarEquipo(id1);
-    const e2 = buscarEquipo(id2);
-
-    const resultado = buscarPartido(id1, id2);
-
-    $("matchupTitle").textContent =
-        `${e1.nombre} vs. ${e2.nombre}`;
-
-    $("competitionLabel").textContent =
-        e1.categoria === "colombiano"
-            ? "Liga BetPlay Dimayor"
-            : "UEFA Champions League";
-
-    $("labelWins1").textContent =
-        `VICTORIAS ${e1.nombre.toUpperCase()}`;
-
-    $("labelWins2").textContent =
-        `VICTORIAS ${e2.nombre.toUpperCase()}`;
-
-    $("goalName1").textContent = e1.nombre;
-    $("goalName2").textContent = e2.nombre;
-
-    let p = resultado?.partido || null;
-
-    if (p && resultado.invertido) {
-        p = {
-            ...p,
-            victoriasEquipo1: p.victoriasEquipo2,
-            victoriasEquipo2: p.victoriasEquipo1,
-            golesEquipo1: p.golesEquipo2,
-            golesEquipo2: p.golesEquipo1
-        };
-    }
-
-    $("partidos").textContent = formato(p?.partidos);
-    $("wins1").textContent = formato(p?.victoriasEquipo1);
-    $("draws").textContent = formato(p?.empates);
-    $("wins2").textContent = formato(p?.victoriasEquipo2);
-    $("goals1").textContent = formato(p?.golesEquipo1);
-    $("goals2").textContent = formato(p?.golesEquipo2);
-
-    const campos = [
-        "partidos",
-        "victoriasEquipo1",
-        "empates",
-        "victoriasEquipo2",
-        "golesEquipo1",
-        "golesEquipo2"
-    ];
-
-    const verificado = Boolean(
-        p &&
-        p.verificado === true &&
-        campos.every(campo => Number.isFinite(p[campo]))
+    const valoresNumericos = CAMPOS_ESTADISTICOS.every((campo) =>
+        typeof partido[campo] === 'number'
+        && Number.isFinite(partido[campo])
+        && partido[campo] >= 0
     );
 
-    $("statusPill").textContent = verificado
-        ? "DATOS VERIFICADOS"
-        : "DATOS POR COMPLETAR";
+    if (!valoresNumericos) return false;
 
-    $("statusPill").className = verificado
-        ? "text-xs px-3 py-2 rounded-full border border-green-600 text-green-400"
-        : "text-xs px-3 py-2 rounded-full border border-yellow-600 text-yellow-400";
-
-    $("dataNote").textContent = verificado
-        ? `Fuente: ${p.fuente || "No especificada"} · Consulta: ${p.fechaConsulta || "Sin fecha"}.`
-        : "Las estadísticas de este enfrentamiento están pendientes de investigación y verificación. No se muestran cifras inventadas.";
-
-    mostrarPerfiles(e1, e2);
+    return partido.partidos ===
+        partido.victoriasEquipo1 + partido.empates + partido.victoriasEquipo2;
 }
 
+function mostrarPerfiles(equipo1, equipo2) {
+    const clubes = [equipo1, equipo2];
 
-// PERFILES DE CLUBES
-
-function mostrarPerfiles(e1, e2) {
-    const clubes = [e1, e2];
-
-    $("clubGrid").innerHTML = clubes.map((equipo, i) => {
-        const titulos = DATA.titulos.find(
-            t => t.equipoId === equipo.id
+    $('clubGrid').innerHTML = clubes.map((equipo) => {
+        const registroTitulos = DATA.titulos.find((registro) =>
+            registro.equipoId === equipo.id
         );
 
-        const nombreCategoria =
-            equipo.categoria === "colombiano"
-                ? "Fútbol colombiano"
-                : "Fútbol internacional";
+        const copasNacionales = Array.isArray(registroTitulos?.copasNacionales)
+            ? registroTitulos.copasNacionales.length
+            : null;
 
-        const listaTitulos = titulos
+        const copasInternacionales = Array.isArray(registroTitulos?.titulosInternacionales)
+            ? registroTitulos.titulosInternacionales.length
+            : null;
+
+        const iniciales = equipo.nombre
+            .split(/\\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((palabra) => palabra.charAt(0))
+            .join('');
+
+        const categoria = equipo.categoria === 'colombiano'
+            ? 'Fútbol colombiano'
+            : 'Fútbol internacional';
+
+        const titulosHTML = registroTitulos
             ? `
                 <div class="grid grid-cols-2 gap-3 mt-5">
                     <div class="bg-slate-800 rounded-lg p-3">
                         <strong class="text-2xl text-yellow-400">
-                            ${formato(titulos.titulosLiga)}
+                            ${formatoNumero(registroTitulos.titulosLiga)}
                         </strong>
                         <p class="text-xs text-slate-400">Títulos de liga</p>
                     </div>
                     <div class="bg-slate-800 rounded-lg p-3">
                         <strong class="text-2xl text-yellow-400">
-                            ${titulos.copasNacionales.length}
+                            ${copasNacionales > 0 ? formatoNumero(copasNacionales) : '—'}
                         </strong>
-                        <p class="text-xs text-slate-400">Copas registradas</p>
+                        <p class="text-xs text-slate-400">Copas nacionales registradas</p>
+                    </div>
+                    <div class="bg-slate-800 rounded-lg p-3 col-span-2">
+                        <strong class="text-2xl text-yellow-400">
+                            ${copasInternacionales > 0 ? formatoNumero(copasInternacionales) : '—'}
+                        </strong>
+                        <p class="text-xs text-slate-400">Títulos internacionales registrados</p>
                     </div>
                 </div>
             `
-            : "";
+            : '<p class="text-sm text-slate-500 mt-5">Información de títulos pendiente de verificar.</p>';
 
         return `
             <article class="bg-slate-900 border border-slate-700 rounded-xl p-6">
-
                 <div class="flex items-center gap-4">
-
                     <div class="w-14 h-14 rounded-full bg-green-950 border border-green-600 flex items-center justify-center text-green-400 font-bold text-xl">
-                        ${equipo.nombre.split(" ").map(p => p[0]).slice(0, 2).join("")}
+                        ${textoSeguro(iniciales, '—')}
                     </div>
-
                     <div>
-                        <h3 class="text-xl font-bold">
-                            ${equipo.nombre}
-                        </h3>
-
-                        <p class="text-sm text-slate-400">
-                            ${nombreCategoria}
-                        </p>
+                        <h3 class="text-xl font-bold">${textoSeguro(equipo.nombre)}</h3>
+                        <p class="text-sm text-slate-400">${categoria}</p>
                     </div>
-
                 </div>
 
                 <div class="border-t border-slate-700 mt-5 pt-5 space-y-3">
-
                     <p class="text-sm text-slate-300">
                         <span class="text-slate-500">País:</span>
-                        ${equipo.pais || "Pendiente"}
+                        ${textoSeguro(equipo.pais)}
                     </p>
-
                     <p class="text-sm text-slate-300">
                         <span class="text-slate-500">Ciudad:</span>
-                        ${equipo.ciudad || "Pendiente de verificar"}
+                        ${textoSeguro(equipo.ciudad)}
                     </p>
-
                     <p class="text-sm text-slate-300">
                         <span class="text-slate-500">Fundación:</span>
-                        ${equipo.fundacion || "Pendiente de verificar"}
+                        ${textoSeguro(equipo.fundacion)}
                     </p>
-
                     <p class="text-sm text-slate-300">
                         <span class="text-slate-500">Estadio:</span>
-                        ${equipo.estadio || "Pendiente de verificar"}
+                        ${textoSeguro(equipo.estadio)}
                     </p>
-
                 </div>
 
-                ${listaTitulos}
-
+                ${titulosHTML}
             </article>
         `;
-    }).join("");
+    }).join('');
 }
 
+function comparar() {
+    const id1 = $('equipo1').value;
+    const id2 = $('equipo2').value;
 
-// INICIAR
+    if (!id1 || !id2) {
+        limpiarEstadisticas();
+        mostrarNota('Selecciona dos equipos para consultar su historial.');
+        return;
+    }
+
+    if (id1 === id2) {
+        limpiarEstadisticas();
+        mostrarNota('Selecciona dos equipos diferentes para comparar.');
+        return;
+    }
+
+    const equipo1 = buscarEquipo(id1);
+    const equipo2 = buscarEquipo(id2);
+
+    if (!equipo1 || !equipo2 || equipo1.categoria !== equipo2.categoria) {
+        limpiarEstadisticas();
+        mostrarNota('Solo puedes comparar equipos que pertenezcan a la misma categoría.');
+        return;
+    }
+
+    $('matchupTitle').textContent = `${equipo1.nombre} vs. ${equipo2.nombre}`;
+    $('competitionLabel').textContent = equipo1.competencia
+        || (equipo1.categoria === 'colombiano'
+            ? 'Liga BetPlay Dimayor'
+            : 'UEFA Champions League');
+
+    $('labelWins1').textContent = `Victorias ${equipo1.nombre}`;
+    $('labelWins2').textContent = `Victorias ${equipo2.nombre}`;
+    $('goalName1').textContent = equipo1.nombre;
+    $('goalName2').textContent = equipo2.nombre;
+
+    const resultado = buscarEnfrentamiento(id1, id2);
+    const partido = normalizarOrden(resultado);
+
+    $('partidos').textContent = formatoNumero(partido?.partidos);
+    $('wins1').textContent = formatoNumero(partido?.victoriasEquipo1);
+    $('draws').textContent = formatoNumero(partido?.empates);
+    $('wins2').textContent = formatoNumero(partido?.victoriasEquipo2);
+    $('goals1').textContent = formatoNumero(partido?.golesEquipo1);
+    $('goals2').textContent = formatoNumero(partido?.golesEquipo2);
+
+    const golesCompletos = typeof partido?.golesEquipo1 === 'number'
+        && Number.isFinite(partido.golesEquipo1)
+        && typeof partido?.golesEquipo2 === 'number'
+        && Number.isFinite(partido.golesEquipo2);
+
+    $('goalsTotal').textContent = golesCompletos
+        ? formatoNumero(partido.golesEquipo1 + partido.golesEquipo2)
+        : '—';
+
+    const verificado = datosCoherentes(partido);
+    const estado = $('statusPill');
+
+    estado.textContent = verificado ? 'DATOS VERIFICADOS' : 'DATOS POR COMPLETAR';
+    estado.className = verificado
+        ? 'text-xs px-3 py-2 rounded-full border border-green-600 text-green-400'
+        : 'text-xs px-3 py-2 rounded-full border border-yellow-600 text-yellow-400';
+
+    if (verificado) {
+        mostrarNota(`Fuente: ${partido.fuente || 'No especificada'} · Consulta: ${partido.fechaConsulta || 'Sin fecha'}.`);
+    } else if (!partido) {
+        mostrarNota('Todavía no existe un registro para este enfrentamiento. Sus estadísticas permanecen pendientes de investigación.');
+    } else {
+        mostrarNota('Las estadísticas de este enfrentamiento están pendientes de investigación y verificación. No se muestran cifras inventadas.');
+    }
+
+    mostrarPerfiles(equipo1, equipo2);
+}
+
+function cambiarCategoria(categoria) {
+    $('categoria').value = categoria;
+    llenarSelectores();
+    comparar();
+}
 
 function iniciar() {
-    llenarSelectores();
+    if (!Array.isArray(DATA.equipos)
+        || !Array.isArray(DATA.enfrentamientos)
+        || !Array.isArray(DATA.titulos)) {
+        throw new Error('Los archivos JSON no tienen el formato esperado.');
+    }
 
+    if (DATA.equipos.length !== 10) {
+        console.warn(`Se esperaban 10 equipos y se encontraron ${DATA.equipos.length}.`);
+    }
+
+    llenarSelectores();
     comparar();
 
-    $("categoria").addEventListener("change", () => {
+    $('categoria').addEventListener('change', () => {
         llenarSelectores();
         comparar();
     });
 
-    $("btn-scope-colombia").addEventListener("click", () => {
-        $("categoria").value = "colombiano";
-        llenarSelectores();
-        comparar();
+    $('btn-scope-colombia').addEventListener('click', () => {
+        cambiarCategoria('colombiano');
     });
 
-    $("btn-scope-intl").addEventListener("click", () => {
-        $("categoria").value = "internacional";
-        llenarSelectores();
-        comparar();
+    $('btn-scope-intl').addEventListener('click', () => {
+        cambiarCategoria('internacional');
     });
 
-    $("compararBtn").addEventListener("click", comparar);
-
-    $("equipo1").addEventListener("change", comparar);
-    $("equipo2").addEventListener("change", comparar);
+    $('compararBtn').addEventListener('click', comparar);
+    $('equipo1').addEventListener('change', comparar);
+    $('equipo2').addEventListener('change', comparar);
 }
 
-cargarDatos();
+try {
+    iniciar();
+} catch (error) {
+    console.error('No fue posible iniciar Football History:', error);
+    mostrarNota('No se pudo iniciar el comparador. Revisa la consola y confirma que los tres archivos JSON sean válidos.');
+}
