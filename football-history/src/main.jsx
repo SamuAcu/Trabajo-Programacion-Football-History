@@ -322,12 +322,24 @@ function App() {
         };
     }, []);
 
+    // Las categorías se descubren desde los equipos y los enfrentamientos.
+    // Así, una categoría nueva agregada en public/datos.json aparece sin tocar React.
     const categorias = useMemo(() => {
         if (!datos) return [];
-        const ids = [...new Set(datos.enfrentamientos.map((registro) => registro.categoria))];
+
+        const idsEquipos = datos.equipos.map((equipo) => equipo.categoria).filter(Boolean);
+        const idsEnfrentamientos = datos.enfrentamientos
+            .map((registro) => registro.categoria)
+            .filter(Boolean);
+        const ids = [...new Set([...idsEquipos, ...idsEnfrentamientos])];
+        const catalogo = datos.categorias || [];
+
         return ids.map((id) => {
-            const metadato = (datos.categorias || []).find((categoria) => categoria.id === id);
-            return metadato || { id, nombre: id.charAt(0).toUpperCase() + id.slice(1) };
+            const metadato = catalogo.find((categoria) => categoria.id === id);
+            return metadato || {
+                id,
+                nombre: id.charAt(0).toUpperCase() + id.slice(1)
+            };
         });
     }, [datos]);
 
@@ -515,7 +527,7 @@ function App() {
                     equipos={equiposCategoria}
                     onSelectEquipo1={cambiarEquipo1}
                     onSelectEquipo2={cambiarEquipo2}
-                    onComparar={() => document.getElementById('detalle-comparacion')?.scrollIntoView({ behavior: 'smooth' })}
+                    onComparar={() => document.getElementById('historiales')?.scrollIntoView({ behavior: 'smooth' })}
                 />
 
                 <section className="results-section" id="historiales">
